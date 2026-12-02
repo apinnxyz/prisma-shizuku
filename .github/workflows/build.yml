@@ -1,0 +1,25 @@
+name: Build PrismaShizuku splash
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - name: Siapkan alat
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" > /dev/null 2>&1 || true
+          gh release download -R iBotPeaches/Apktool --pattern 'apktool_*.jar' --output apktool.jar
+          printf '#!/bin/sh\nexec java -jar %s/apktool.jar "$@"\n' "$PWD" | sudo tee /usr/local/bin/apktool >/dev/null
+          sudo chmod +x /usr/local/bin/apktool
+          apktool --version
+      - name: Build
+        run: bash build.sh PrismaShizuku_13_6_0.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PrismaShizuku_splash
+          path: PrismaShizuku_splash.apk
+          
