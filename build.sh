@@ -7,7 +7,7 @@ AJAR="$ANDROID_HOME/platforms/android-35/android.jar"
 BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
 
 apktool d -s -f "$APK" -o $W/app
-javac -source 8 -target 8 -cp "$AJAR" -d $W/cls SplashActivity.java TweaksActivity.java
+javac -source 8 -target 8 -cp "$AJAR" -d $W/cls *.java
 "$BT/d8" --min-api 24 --lib "$AJAR" --output $W/dex $(find $W/cls -name '*.class')
 python3 patch_manifest.py $W/app/AndroidManifest.xml
 apktool b $W/app -o $W/unsigned.apk

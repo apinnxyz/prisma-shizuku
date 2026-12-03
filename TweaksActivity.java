@@ -5,6 +5,11 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.pm.PackageManager;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
+import android.widget.ImageView;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.provider.Settings;
@@ -32,10 +37,27 @@ public class TweaksActivity extends Activity {
 
     private LinearLayout box;
     private float d;
+    private ImageView hero;
+    private SensorManager sm;
+    private Sensor acc;
+    private float tx, ty;
+    private final SensorEventListener tilt = new SensorEventListener() {
+        @Override public void onSensorChanged(SensorEvent e) {
+            if (hero == null) return;
+            tx += (e.values[0] - tx) * 0.12f;
+            ty += (e.values[1] - ty) * 0.12f;
+            hero.setRotationY(clamp(-tx * 5f));
+            hero.setRotationX(clamp((ty - 5f) * 5f));
+        }
+        @Override public void onAccuracyChanged(Sensor s, int a) { }
+    };
+
+    private static float clamp(float v) { return Math.max(-25f, Math.min(25f, v)); }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        ClickSound.install(getApplication());
         d = getResources().getDisplayMetrics().density;
         ScrollView sv = new ScrollView(this);
         sv.setBackgroundColor(Color.parseColor("#0B0B12"));
@@ -59,6 +81,15 @@ public class TweaksActivity extends Activity {
     protected void onResume() {
         super.onResume();
         render();
+        sm = (SensorManager) getSystemService(Context.SENSOR_SERVICE);
+        acc = sm == null ? null : sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
+        if (acc != null) sm.registerListener(tilt, acc, SensorManager.SENSOR_DELAY_GAME);
+    }
+
+    @Override
+    protected void onPause() {
+        if (sm != null) sm.unregisterListener(tilt);
+        super.onPause();
     }
 
     private boolean granted() {
@@ -81,6 +112,16 @@ public class TweaksActivity extends Activity {
     private void render() {
         box.removeAllViews();
         final boolean ok = granted();
+
+        hero = new ImageView(this);
+        try {
+            hero.setImageDrawable(getPackageManager().getApplicationIcon(getPackageName()));
+        } catch (Exception ignored) { }
+        hero.setCameraDistance(12000 * d);
+        LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(px(130), px(130));
+        hp.gravity = Gravity.CENTER_HORIZONTAL;
+        hp.topMargin = px(16);
+        box.addView(hero, hp);
 
         box.addView(text("Prisma Tweaks", 24, Color.WHITE));
         box.addView(text("Pengaturan cepat sekali ketuk", 14, Color.parseColor("#9AA0B4")));
@@ -115,6 +156,23 @@ public class TweaksActivity extends Activity {
                 "force_resizable_activities", ok);
         addSwitch("Mode desktop di layar eksternal", "Aktifkan tampilan desktop saat disambung ke monitor.",
                 "force_desktop_mode_on_external_displays", ok);
+
+        Switch snd = new Switch(this);
+        snd.setText("Suara ketuk");
+        snd.setTextSize(16);
+        snd.setTextColor(Color.WHITE);
+        snd.setChecked(ClickSound.isEnabled(this));
+        snd.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            @Override public void onCheckedChanged(CompoundButton b, boolean on) {
+                ClickSound.setEnabled(TweaksActivity.this, on);
+                if (on) ClickSound.play(TweaksActivity.this);
+            }
+        });
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-1, -2);
+        slp.setMargins(px(20), px(14), px(20), px(2));
+        box.addView(snd, slp);
+        box.addView(text("Bunyi \"ting\" lembut setiap kali layar diketuk di aplikasi ini.", 12,
+                Color.parseColor("#9AA0B4")));
 
         box.addView(text("Kecepatan animasi sistem", 16, Color.WHITE));
         box.addView(text("Sekarang: " + animLabel(), 13, Color.parseColor("#9AA0B4")));
