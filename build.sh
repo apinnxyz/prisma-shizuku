@@ -10,9 +10,11 @@ BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
 #    disuntikkan ke IntegrityGuard sebelum kode dikompilasi.
 [ -f my.keystore ] || keytool -genkeypair -keystore my.keystore -alias prisma -keyalg RSA \
     -keysize 2048 -validity 10000 -storepass prisma123 -keypass prisma123 -dname "CN=Prisma"
-FP=$(keytool -list -v -keystore my.keystore -storepass prisma123 -alias prisma \
-    | grep -A1 "Certificate fingerprints" | grep "SHA256:" | sed 's/.*SHA256: //' \
-    | tr -d ':' | tr 'A-F' 'a-f')
+KTOUT=$(keytool -list -v -keystore my.keystore -storepass prisma123 -alias prisma)
+# JDK 17+: "Certificate fingerprint (SHA-256): AA:BB:..."
+# JDK lama: "Certificate fingerprints:" lalu baris "	 SHA256: AA:BB:..."
+FP=$(echo "$KTOUT" | grep -i "SHA-256\|SHA256" | grep -o '\([0-9A-Fa-f]\{2\}:\)\{10,\}[0-9A-Fa-f]\{2\}' \
+    | head -1 | tr -d ':' | tr 'A-F' 'a-f')
 [ -n "$FP" ] || { echo "Gagal membaca sidik jari sertifikat" >&2; exit 1; }
 echo "Sidik jari sertifikat: $FP"
 
