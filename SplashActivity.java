@@ -43,6 +43,7 @@ public class SplashActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         ClickSound.install(getApplication());
+        IntegrityGuard.guard(this);
 
         SharedPreferences sp = getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         if (sp.getBoolean(KEY_SHOWN, false)) {
